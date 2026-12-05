@@ -1,18 +1,18 @@
 {
   "architectures": {
     "linux-amd64": {
-      "manifest_sha256": "25bf2f7497784381abbe4752c8911c6c3c5e7a79851f8102ff2689f78189c200",
-      "source_sha": "8ea0fc6d0879266327f8176dcbe6eed910d378e9",
-      "tag": "mcpgit-git-8ea0fc6d0879266327f8176dcbe6eed910d378e9-linux-amd64-bundle-64109000dee4b83162e879d20b537e4b9018ab607689b44a5e31532f7a5cddd3",
+      "manifest_sha256": "7217427e4b6ca2d87b9bf4ba34506f5fe505cdf2c020dd147e9c553aa9e3b54a",
+      "source_sha": "3cb54b5455ce87310821ef32881ec44f806084bc",
+      "tag": "mcpgit-git-3cb54b5455ce87310821ef32881ec44f806084bc-linux-amd64-bundle-db19140ba6ec709d87e952f6b9f1d0c3cada5774f11951e0b788119b5e42b35c",
       "target": "x86_64-unknown-linux-musl"
     },
     "linux-arm64": {
-      "manifest_sha256": "079a4b16fe81886e2e1c8d8dbdb5d2598cd9768564714f5ffbe68a11bf51c855",
-      "source_sha": "8ea0fc6d0879266327f8176dcbe6eed910d378e9",
-      "tag": "mcpgit-git-8ea0fc6d0879266327f8176dcbe6eed910d378e9-linux-arm64-bundle-64109000dee4b83162e879d20b537e4b9018ab607689b44a5e31532f7a5cddd3",
+      "manifest_sha256": "3d47cb51e86bc0a8ea6d612fc12ff7dd058c6357f29bed6b05f19ba11c932cb1",
+      "source_sha": "3cb54b5455ce87310821ef32881ec44f806084bc",
+      "tag": "mcpgit-git-3cb54b5455ce87310821ef32881ec44f806084bc-linux-arm64-bundle-db19140ba6ec709d87e952f6b9f1d0c3cada5774f11951e0b788119b5e42b35c",
       "target": "aarch64-unknown-linux-musl"
     }
   },
   "schema": "mcpgit.offline-pointer.v1",
-  "source_sha": "8ea0fc6d0879266327f8176dcbe6eed910d378e9"
+  "source_sha": "3cb54b5455ce87310821ef32881ec44f806084bc"
 }
