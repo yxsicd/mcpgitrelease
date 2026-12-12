@@ -45,6 +45,24 @@ class RepositoryLayoutTests(unittest.TestCase):
         self.assertFalse(result["checks"]["registry_matches_physical_repos"])
         self.assertFalse(result["checks"]["standard_repos_initialized"])
 
+    def test_localtablegit_is_bare_unregistered_and_has_no_remote(self):
+        local = self.root / "localtablegit"
+        subprocess.run(["git", "init", "--bare", "-q", str(local)], check=True)
+        result = layout.inspect_layout(self.root)
+        self.assertTrue(all(result["checks"].values()))
+        self.assertEqual(result["local_repositories"], ["localtablegit"])
+        self.register("localtablegit")
+        self.assertFalse(layout.inspect_layout(self.root)["checks"]["registry_matches_physical_repos"])
+        (self.rows / "localtablegit.json").unlink()
+        subprocess.run(
+            ["git", "--git-dir=" + str(local), "remote", "add", "origin", "https://example.invalid/repo"],
+            check=True,
+        )
+        self.assertFalse(layout.inspect_layout(self.root)["checks"]["standard_repos_initialized"])
+        shutil.rmtree(local)
+        subprocess.run(["git", "init", "-q", str(local)], check=True)
+        self.assertFalse(layout.inspect_layout(self.root)["checks"]["standard_repos_initialized"])
+
     def test_bare_tablegit_backing_is_valid_but_fake_or_broken_bare_is_not(self):
         tablegit = self.root / "tablegit"
         shutil.rmtree(tablegit)

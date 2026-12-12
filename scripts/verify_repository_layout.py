@@ -9,6 +9,7 @@ STANDARD_REPOSITORIES = {
     "works", "tablegit", "binary", "rootskills", "mcpgitsystem", "safegit", "systemconfig"
 }
 RUNTIME_DIRECTORIES = {".mcpgit-runtime"}
+LOCAL_TABLEGIT = "localtablegit"
 
 
 def is_git_repository(path):
@@ -57,10 +58,23 @@ def inspect_layout(root):
         path = root / name
         if is_git_repository(path):
             git_repositories.add(name)
+    local_repositories = physical & {LOCAL_TABLEGIT}
+    managed = physical - local_repositories
+    expected_repositories = STANDARD_REPOSITORIES | local_repositories
+    # Older immutable releases may lack this backing. If present, it must
+    # be a valid bare repository without a registered identity or a remote.
+    local = root / LOCAL_TABLEGIT
+    local_valid = not local.exists() and not local.is_symlink()
+    if LOCAL_TABLEGIT in git_repositories and not (local / ".git").exists():
+        remotes = subprocess.run(
+            ["git", "--git-dir=" + str(local), "remote"],
+            text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False,
+        )
+        local_valid = remotes.returncode == 0 and not remotes.stdout.strip()
     checks = {
-        "standard_repos_initialized": git_repositories == STANDARD_REPOSITORIES,
+        "standard_repos_initialized": git_repositories == expected_repositories and local_valid,
         "registry_matches_physical_repos": (
-            not duplicates and set(registry) == physical == STANDARD_REPOSITORIES
+            not duplicates and set(registry) == managed == STANDARD_REPOSITORIES
             and all(registry[name] == str(root / name) for name in STANDARD_REPOSITORIES)
         ),
     }
@@ -68,6 +82,7 @@ def inspect_layout(root):
         "registered_repositories": registry,
         "physical_repositories": sorted(physical),
         "git_repositories": sorted(git_repositories),
+        "local_repositories": sorted(local_repositories),
         "runtime_directories": sorted(directories & RUNTIME_DIRECTORIES),
         "checks": checks,
     }
