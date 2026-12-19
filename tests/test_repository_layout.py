@@ -16,7 +16,8 @@ class RepositoryLayoutTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
-        self.root = pathlib.Path(self.temporary.name) / "repos"
+        # macOS may expose TMPDIR through /var -> /private/var.
+        self.root = pathlib.Path(self.temporary.name).resolve() / "repos"
         self.root.mkdir()
         self.rows = self.root / "systemconfig/data/tables/system_repositories/rows"
         for name in layout.STANDARD_REPOSITORIES:
@@ -46,6 +47,13 @@ class RepositoryLayoutTests(unittest.TestCase):
         run("symbolic-ref", "HEAD", "refs/heads/r/works/main")
         def valid():
             return all(layout.inspect_layout(self.root)["checks"].values())
+        self.assertTrue(valid())
+        real = shared.with_name("relocated.git")
+        shared.rename(real)
+        shared.symlink_to(real, target_is_directory=True)
+        self.assertFalse(valid())
+        shared.unlink()
+        real.rename(shared)
         self.assertTrue(valid())
         self.register("works")
         self.assertFalse(valid())
