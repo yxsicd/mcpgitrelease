@@ -30,6 +30,31 @@ class RepositoryLayoutTests(unittest.TestCase):
             "deleted": False, "row": {"repository_id": name, "path": path or str(self.root / name)}
         }))
 
+    def test_hybrid_requires_direct_branches_and_exact_registry_paths(self):
+        shared = self.root.parent / "storage/instance.git"
+        subprocess.run(["git", "init", "--bare", "-q", str(shared)], check=True)
+        def run(*args, data=""):
+            return subprocess.run(["git", "-C", str(shared), "-c", "user.name=probe",
+                                   "-c", "user.email=probe@example.invalid", *args],
+                                  input=data, capture_output=True, text=True, check=True).stdout.strip()
+        run("config", "mcpgit.organization", "default")
+        tree = run("mktree")
+        for name in ("works", "tablegit"):
+            shutil.rmtree(self.root / name)
+            self.register(name, str(shared))
+            run("update-ref", f"refs/heads/r/{name}/main", run("commit-tree", tree, "-m", name))
+        run("symbolic-ref", "HEAD", "refs/heads/r/works/main")
+        def valid():
+            return all(layout.inspect_layout(self.root)["checks"].values())
+        self.assertTrue(valid())
+        self.register("works")
+        self.assertFalse(valid())
+        self.register("works", str(shared))
+        run("symbolic-ref", "refs/heads/r/tablegit/main", "refs/heads/r/works/main")
+        self.assertFalse(valid())
+        run("symbolic-ref", "--delete", "refs/heads/r/tablegit/main")
+        self.assertFalse(valid())
+
     def test_fresh_standard_registry_matches_git_directories_and_ignores_runtime(self):
         (self.root / ".mcpgit-runtime").mkdir()
         result = layout.inspect_layout(self.root)

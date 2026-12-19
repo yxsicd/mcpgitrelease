@@ -652,7 +652,28 @@ fi
 echo "==> organization id (immutable identity): $org_id"
 
 repos="works rootskills mcpgitsystem safegit systemconfig tablegit binary"
-if [ "$update_mode" = false ]; then
+layout=preserve
+config_path="${MCPGIT_INSTANCE_CONFIG_DIR:-$HOME/.mcpgit/instances}/$instance.toml"
+if [ "$update_mode" = true ]; then
+  [ -f "$config_path" ] || { echo "Existing volume without config. Restore its original config." >&2; exit 1; }
+else
+  if [ -e "$config_path" ] || [ -L "$config_path" ]; then
+    echo "Refusing new storage for an existing configuration." >&2
+    exit 1
+  fi
+  layout=${MCPGIT_INSTALL_LAYOUT:-hybrid}
+  case "$layout" in
+    hybrid)
+      # Historical rollback images predate the standard layout switch.
+      caps=$(docker run --rm --entrypoint /opt/mcpgit/program/bin/mcpgit "$runtime_image" --help)
+      if ! printf '%s\n' "$caps" | grep -q -- '--bootstrap-standard-hybrid'; then
+        [ -z "${MCPGIT_INSTALL_LAYOUT:-}" ] || { echo "Core does not support requested layout" >&2; exit 1; }
+        echo "Legacy Core selected. Using its multi layout." >&2
+        layout=multi
+      fi ;;
+    multi) ;;
+    *) echo "Invalid MCPGIT_INSTALL_LAYOUT" >&2; exit 1 ;;
+  esac
   echo "==> preparing data volume $data_volume"
   docker volume create "$data_volume" >/dev/null
   created_data_volume=true
@@ -662,6 +683,7 @@ if [ "$update_mode" = false ]; then
       -v "$data_volume":/data -v "$ctx":/provision:ro \
       --entrypoint sh "$runtime_image" -c '
         set -eu
+        test -z "$(find /data -mindepth 1 -maxdepth 1 -print -quit)" || { echo "Refusing nonempty data volume" >&2; exit 1; }
         mkdir -p /data/repos
         tar -xzf /provision/instance-templates.tar.gz -C /data/repos
         for r in works rootskills mcpgitsystem safegit systemconfig tablegit binary; do
@@ -683,6 +705,7 @@ if [ "$update_mode" = false ]; then
   else
     docker run --rm -v "$data_volume":/data --entrypoint sh "$runtime_image" -c "
 set -eu
+test -z \"\$(find /data -mindepth 1 -maxdepth 1 -print -quit)\" || { echo 'Refusing nonempty data volume' >&2; exit 1; }
 for r in $repos; do
   dir=/data/repos/\$r
   if [ -d \"\$dir/.git\" ]; then continue; fi
@@ -697,6 +720,15 @@ done
 printf "%s\n" "$org_id" > /data/.mcpgit-org-id
 "
   fi
+  if [ "$layout" = hybrid ]; then
+    # This volume was just created. Move only the two disposable templates.
+    docker run --rm -v "$data_volume":/data --entrypoint sh "$runtime_image" -ec '
+      mkdir /data/.bootstrap-pair
+      mv /data/repos/works /data/repos/tablegit /data/.bootstrap-pair/
+      /opt/mcpgit/program/bin/mcpgit --bootstrap-standard-hybrid /data/storage --standard-template-root /data/.bootstrap-pair
+      rm -rf /data/.bootstrap-pair
+    '
+  fi
 fi
 
 config_dir="${MCPGIT_INSTANCE_CONFIG_DIR:-$HOME/.mcpgit/instances}"
@@ -709,6 +741,9 @@ if [ -f "$config" ] && ! grep -q "instance_id = \"$org_id\"" "$config" 2>/dev/nu
 fi
 if [ ! -f "$config" ]; then
   {
+    if [ "$layout" = hybrid ]; then
+      printf '%s\n' '[storage]' 'layout = "hybrid"' 'standard = true' 'root = "/data/storage"' 'files = ["works"]' 'shared_tablegit = true' ''
+    fi
     echo "[system_config]"
     echo "instance_id = \"$org_id\""
     echo "path = \"/data/repos/systemconfig\""
@@ -903,7 +938,11 @@ PY
 repo_specs=
 for r in $repos; do
   [ -n "$repo_specs" ] && repo_specs="$repo_specs,"
-  repo_specs="${repo_specs}${r}=/data/repos/${r}"
+  backing="/data/repos/$r"
+  case "$layout/$r" in
+    hybrid/works|hybrid/tablegit) backing=/data/storage/instance.git ;;
+  esac
+  repo_specs="${repo_specs}${r}=$backing"
 done
 docker run --rm \
   -v "$data_volume":/data \

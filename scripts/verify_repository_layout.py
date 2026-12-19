@@ -71,14 +71,46 @@ def inspect_layout(root):
             text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False,
         )
         local_valid = remotes.returncode == 0 and not remotes.stdout.strip()
+    shared = root.parent / "storage" / "instance.git"
+    hybrid = shared.exists() or shared.is_symlink() or str(shared) in registry.values()
+    pair = {"works", "tablegit"} if hybrid else set()
+    valid_shared = True
+    if hybrid:
+        valid_shared = (
+            shared.resolve() == shared.absolute()
+            and is_git_repository(shared)
+            and not (shared / ".git").exists()
+            and not (shared / "objects/info/alternates").exists()
+            and not any((root / k).exists() or (root / k).is_symlink() for k in pair)
+        )
+        def query(*args):
+            r = subprocess.run(["git", "--git-dir=" + str(shared), *args],
+                               capture_output=True, text=True, check=False)
+            return r.stdout.strip() if r.returncode == 0 else None
+
+        if valid_shared:
+            valid_shared = (
+                query("config", "--local", "--get", "mcpgit.organization") == "default"
+                and query("remote") == ""
+                and query("symbolic-ref", "HEAD") == "refs/heads/r/works/main"
+                and all(query("cat-file", "-t", "refs/heads/r/" + k + "/main") == "commit"
+                        and query("for-each-ref", "--format=%(symref)", "refs/heads/r/" + k + "/main") == ""
+                        for k in pair)
+            )
     checks = {
-        "standard_repos_initialized": git_repositories == expected_repositories and local_valid,
+        "standard_repos_initialized": (
+            git_repositories == expected_repositories - pair and local_valid and valid_shared
+        ),
         "registry_matches_physical_repos": (
-            not duplicates and set(registry) == managed == STANDARD_REPOSITORIES
-            and all(registry[name] == str(root / name) for name in STANDARD_REPOSITORIES)
+            not duplicates and set(registry) == STANDARD_REPOSITORIES
+            and managed == STANDARD_REPOSITORIES - pair
+            and all(registry[name] == str(shared if name in pair else root / name)
+                    for name in STANDARD_REPOSITORIES)
         ),
     }
     return {
+        "storage_layout": "hybrid" if hybrid else "multi",
+        "shared_logical_repositories": sorted(pair),
         "registered_repositories": registry,
         "physical_repositories": sorted(physical),
         "git_repositories": sorted(git_repositories),

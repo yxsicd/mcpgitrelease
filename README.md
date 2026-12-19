@@ -160,6 +160,22 @@ layer digest, size, target, source SHA, and base image identity checks.
 It may select only iDev's native architecture and is never installer, production,
 or cross-architecture promotion authority.
 
+### Storage on new instances
+
+A new standard installation uses one bare store for Works and TableGit when
+the selected Core supports the standard hybrid layout. Each has a separate
+Main branch and separate access checks. The installer provisions SafeGit,
+SystemConfig, Binary, RootSkills, MCPGitSystem and local-only LocalTableGit
+independently. To request separate repositories for a new instance, set
+`MCPGIT_INSTALL_LAYOUT=multi` in the installer environment. Choose this layout
+for deployments requiring independent remotes, custom workspace commands
+or non-Main workflows.
+
+Existing volumes keep their original configuration and storage layout during
+upgrades. Restore a missing configuration before attempting an upgrade.
+Pinning an older Core for a clean install uses the legacy layout by default.
+An explicit request for hybrid storage fails if that Core lacks support.
+
 ### Direct installer and offline bundle
 
 For a normal single-node installation, use the product installer instead of
